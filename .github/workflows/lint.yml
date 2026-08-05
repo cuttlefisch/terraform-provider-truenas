@@ -16,6 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The pinned tool versions live in three files that must agree: go.mod's
+  # `toolchain`, mise.toml's [tools], and this workflow's own pins. Three
+  # disagreeing definitions of "what we build with" is exactly how a stale
+  # toolchain hid 12 reachable standard-library vulnerabilities until the
+  # govulncheck gate landed. This job makes the drift fail fast and cheaply.
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Calls the mise task rather than restating the check inline. mise file
+      # tasks are plain executable scripts, so CI can invoke one directly
+      # without installing mise — one definition, two callers.
+      - name: Pinned versions agree
+        run: .mise/tasks/check-versions
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10

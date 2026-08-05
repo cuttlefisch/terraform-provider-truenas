@@ -1,5 +1,14 @@
 [tools]
-go = "latest"
-golangci-lint = "latest"
-staticcheck = "latest"
-git-cliff = "latest"
+# Pinned rather than "latest" so a local run, CI, and a release build all agree.
+# With "latest" the toolchain compiling published registry binaries was whatever
+# resolved that day, which quietly undermined the -trimpath and mod_timestamp
+# settings in .goreleaser.yml.
+#
+# go must match the `toolchain` directive in go.mod — that is the version CI
+# resolves via actions/setup-go's go-version-file. Bump the two together.
+# golangci-lint and staticcheck must match the versions pinned in
+# .github/workflows/lint.yml, or local and CI disagree about what is a finding.
+go = "1.25.12"
+golangci-lint = "2.12.2"
+staticcheck = "2026.1"
+git-cliff = "2.13.1"
