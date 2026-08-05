@@ -21,11 +21,11 @@ var (
 
 // VirtConfigResourceModel describes the resource data model.
 type VirtConfigResourceModel struct {
-	ID            types.String `tfsdk:"id"`
-	Bridge        types.String `tfsdk:"bridge"`
-	V4Network     types.String `tfsdk:"v4_network"`
-	V6Network     types.String `tfsdk:"v6_network"`
-	Pool types.String `tfsdk:"pool"`
+	ID        types.String `tfsdk:"id"`
+	Bridge    types.String `tfsdk:"bridge"`
+	V4Network types.String `tfsdk:"v4_network"`
+	V6Network types.String `tfsdk:"v6_network"`
+	Pool      types.String `tfsdk:"pool"`
 }
 
 // VirtConfigResource defines the resource implementation.
@@ -72,7 +72,6 @@ func (r *VirtConfigResource) Schema(ctx context.Context, req resource.SchemaRequ
 		},
 	}
 }
-
 
 func (r *VirtConfigResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data VirtConfigResourceModel

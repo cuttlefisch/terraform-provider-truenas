@@ -298,7 +298,6 @@ func (r *VirtInstanceResource) Schema(ctx context.Context, req resource.SchemaRe
 	}
 }
 
-
 func (r *VirtInstanceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data VirtInstanceResourceModel
 

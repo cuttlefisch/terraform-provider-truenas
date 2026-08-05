@@ -95,7 +95,6 @@ func (r *HostPathResource) Schema(ctx context.Context, req resource.SchemaReques
 	}
 }
 
-
 func (r *HostPathResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data HostPathResourceModel
 

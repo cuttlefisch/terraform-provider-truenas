@@ -8,9 +8,9 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/deevus/terraform-provider-truenas/internal/services"
 	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/truenas-go/client"
-	"github.com/deevus/terraform-provider-truenas/internal/services"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -1023,15 +1023,15 @@ func TestFileResource_ValidateConfig_UnknownHostPath(t *testing.T) {
 
 	// Create config with unknown host_path (simulates: host_path = truenas_host_path.foo.id)
 	configValue := createFileResourceModelWithUnknown(
-		nil,                          // id
-		tftypes.UnknownValue,         // host_path - unknown during plan
-		"config/app.conf",            // relative_path - known
-		nil,                          // path
-		"content",                    // content
-		nil,                          // mode
-		nil,                          // uid
-		nil,                          // gid
-		nil,                          // checksum
+		nil,                  // id
+		tftypes.UnknownValue, // host_path - unknown during plan
+		"config/app.conf",    // relative_path - known
+		nil,                  // path
+		"content",            // content
+		nil,                  // mode
+		nil,                  // uid
+		nil,                  // gid
+		nil,                  // checksum
 	)
 
 	req := resource.ValidateConfigRequest{

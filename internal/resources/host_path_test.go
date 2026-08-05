@@ -6,9 +6,9 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/deevus/terraform-provider-truenas/internal/services"
 	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/truenas-go/client"
-	"github.com/deevus/terraform-provider-truenas/internal/services"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -121,7 +121,6 @@ func TestHostPathResource_Schema(t *testing.T) {
 		t.Error("expected 'gid' attribute to be computed")
 	}
 }
-
 
 // getHostPathResourceSchema returns the schema for the host_path resource
 func getHostPathResourceSchema(t *testing.T) resource.SchemaResponse {

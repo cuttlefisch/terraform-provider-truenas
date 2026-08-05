@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/terraform-provider-truenas/internal/services"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -780,7 +780,6 @@ func TestCloudSyncCredentialsResource_Create_WebDAV_MissingRequiredFields(t *tes
 	if resp.Diagnostics.ErrorsCount() != 4 {
 		t.Errorf("expected 4 error messages for url, vendor, user and pass, got: %s", strconv.Itoa(resp.Diagnostics.ErrorsCount()))
 	}
-
 }
 
 func TestCloudSyncCredentialsResource_Read_APIError(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deevus/terraform-provider-truenas/internal/services"
 	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/truenas-go/client"
-	"github.com/deevus/terraform-provider-truenas/internal/services"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -101,7 +101,6 @@ func TestVirtInstanceResource_Schema(t *testing.T) {
 		}
 	}
 }
-
 
 // Test helpers
 
@@ -1470,8 +1469,8 @@ func TestGetManagedDeviceNames_WithDisks(t *testing.T) {
 		Disks: []DiskModel{
 			{Name: types.StringValue("disk1")},
 			{Name: types.StringValue("disk2")},
-			{Name: types.StringNull()},       // Should be skipped
-			{Name: types.StringValue("")},     // Should be skipped
+			{Name: types.StringNull()},    // Should be skipped
+			{Name: types.StringValue("")}, // Should be skipped
 		},
 	}
 	names := getManagedDeviceNames(data)
@@ -1828,7 +1827,7 @@ func TestVirtInstanceResource_mapDevicesToModel_WithManagedFilter(t *testing.T) 
 	devices := []truenas.VirtDevice{
 		{DevType: "DISK", Name: "data", Source: "/src", Destination: "/dst"},
 		{DevType: "DISK", Name: "system", Source: "/sys", Destination: "/system"}, // Should be filtered out
-		{DevType: "DISK", Name: ""},                                                // Should be filtered out (no name when filtering)
+		{DevType: "DISK", Name: ""}, // Should be filtered out (no name when filtering)
 	}
 	r.mapDevicesToModel(devices, data, managedNames)
 	if len(data.Disks) != 1 {
@@ -2808,7 +2807,3 @@ func TestVirtInstanceResource_Read_AddressesEmptyWhenStopped(t *testing.T) {
 // strPtr returns a pointer to the given string.
 // Used by tests in this package (e.g. zvol_test.go).
 func strPtr(s string) *string { return &s }
-
-// int64Ptr returns a pointer to the given int64.
-// Used by tests in this package (e.g. zvol_test.go).
-func int64Ptr(i int64) *int64 { return &i }

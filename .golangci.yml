@@ -1,0 +1,60 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - misspell
+    - nilerr
+    - usetesting
+    - whitespace
+
+  # Deliberately NOT enabled:
+  #   unparam      - flags unused ctx/resp params that are required by the
+  #                  terraform-plugin-framework interfaces and idiomatic Go.
+  #   govet:shadow - the test suite shadows helpers like strPtr inside table
+  #                  cases on purpose; 16 findings, none of them defects.
+  #   unconvert    - flags the 27 `_ = resource.Resource(r)` compile-time
+  #                  interface assertions in tests. Those conversions are the
+  #                  point, not an accident.
+  settings:
+    errcheck:
+      # Left off: the only two hits are in internal/types, asserting the
+      # result of the same type's own ValueFromString, which is a concrete
+      # method that can only return that type. Guarding them adds branches no
+      # test can reach, which costs coverage to protect against nothing.
+      check-type-assertions: false
+    staticcheck:
+      # Full ruleset, including the ST* stylecheck class that the standalone
+      # staticcheck binary applies. Keeps `mise run lint` and `staticcheck ./...`
+      # from disagreeing about what is a finding.
+      checks:
+        - all
+
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      # Test files legitimately shadow err and skip Close() error checks on
+      # in-memory fixtures.
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - errcheck
+
+# goimports runs without local-prefixes on purpose: regrouping imports
+# repo-wide would conflict with upstream on every rebase.
+formatters:
+  enable:
+    - gofmt
+    - goimports

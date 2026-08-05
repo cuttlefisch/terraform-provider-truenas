@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	truenas "github.com/deevus/truenas-go"
 	customtypes "github.com/deevus/terraform-provider-truenas/internal/types"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -26,22 +26,22 @@ type DatasetResource struct {
 
 // DatasetResourceModel describes the resource data model.
 type DatasetResourceModel struct {
-	ID           types.String                   `tfsdk:"id"`
-	Pool         types.String                   `tfsdk:"pool"`
-	Path         types.String                   `tfsdk:"path"`
-	Parent       types.String                   `tfsdk:"parent"`
-	Name         types.String                   `tfsdk:"name"`
-	MountPath    types.String                   `tfsdk:"mount_path"`
-	FullPath     types.String                   `tfsdk:"full_path"`
-	Compression  types.String                   `tfsdk:"compression"`
-	Quota        customtypes.SizeStringValue    `tfsdk:"quota"`
-	RefQuota     customtypes.SizeStringValue    `tfsdk:"refquota"`
-	Atime        types.String                   `tfsdk:"atime"`
-	Mode         types.String                   `tfsdk:"mode"`
-	UID          types.Int64                    `tfsdk:"uid"`
-	GID          types.Int64                    `tfsdk:"gid"`
-	ForceDestroy types.Bool                     `tfsdk:"force_destroy"`
-	SnapshotID   types.String                   `tfsdk:"snapshot_id"`
+	ID           types.String                `tfsdk:"id"`
+	Pool         types.String                `tfsdk:"pool"`
+	Path         types.String                `tfsdk:"path"`
+	Parent       types.String                `tfsdk:"parent"`
+	Name         types.String                `tfsdk:"name"`
+	MountPath    types.String                `tfsdk:"mount_path"`
+	FullPath     types.String                `tfsdk:"full_path"`
+	Compression  types.String                `tfsdk:"compression"`
+	Quota        customtypes.SizeStringValue `tfsdk:"quota"`
+	RefQuota     customtypes.SizeStringValue `tfsdk:"refquota"`
+	Atime        types.String                `tfsdk:"atime"`
+	Mode         types.String                `tfsdk:"mode"`
+	UID          types.Int64                 `tfsdk:"uid"`
+	GID          types.Int64                 `tfsdk:"gid"`
+	ForceDestroy types.Bool                  `tfsdk:"force_destroy"`
+	SnapshotID   types.String                `tfsdk:"snapshot_id"`
 }
 
 // mapDatasetToModel maps API response fields to the Terraform model.
