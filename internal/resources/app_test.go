@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/terraform-provider-truenas/internal/services"
 	customtypes "github.com/deevus/terraform-provider-truenas/internal/types"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -110,7 +110,6 @@ func TestAppResource_Schema(t *testing.T) {
 		t.Error("expected 'state' attribute to be computed")
 	}
 }
-
 
 // getAppResourceSchema returns the schema for the app resource
 func getAppResourceSchema(t *testing.T) resource.SchemaResponse {

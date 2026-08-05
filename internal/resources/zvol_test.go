@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/terraform-provider-truenas/internal/services"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -1178,4 +1178,3 @@ func defaultZvolPlanParams() zvolModelParams {
 		Volsize: strPtr("10737418240"),
 	}
 }
-

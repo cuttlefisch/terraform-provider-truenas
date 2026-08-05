@@ -52,11 +52,11 @@ func testAppSchema() tftypes.Object {
 
 func TestComputedStatePlanModifier_PlanModifyString(t *testing.T) {
 	tests := []struct {
-		name               string
-		stateValue         types.String
-		stateDesiredState  string
-		planDesiredState   string
-		expectedPreserved  bool // true if state should be preserved
+		name              string
+		stateValue        types.String
+		stateDesiredState string
+		planDesiredState  string
+		expectedPreserved bool // true if state should be preserved
 	}{
 		{
 			name:              "desired_state unchanged - preserve state",

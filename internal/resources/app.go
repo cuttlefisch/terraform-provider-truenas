@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	truenas "github.com/deevus/truenas-go"
 	customtypes "github.com/deevus/terraform-provider-truenas/internal/types"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -32,14 +32,14 @@ type AppResource struct {
 // AppResourceModel describes the resource data model.
 // Simplified for custom Docker Compose apps only.
 type AppResourceModel struct {
-	ID              types.String                            `tfsdk:"id"`
-	Name            types.String                            `tfsdk:"name"`
-	CustomApp       types.Bool                              `tfsdk:"custom_app"`
-	ComposeConfig   customtypes.YAMLStringValue             `tfsdk:"compose_config"`
-	DesiredState    customtypes.CaseInsensitiveStringValue  `tfsdk:"desired_state"`
-	StateTimeout    types.Int64                             `tfsdk:"state_timeout"`
-	State           types.String                            `tfsdk:"state"`
-	RestartTriggers types.Map                               `tfsdk:"restart_triggers"`
+	ID              types.String                           `tfsdk:"id"`
+	Name            types.String                           `tfsdk:"name"`
+	CustomApp       types.Bool                             `tfsdk:"custom_app"`
+	ComposeConfig   customtypes.YAMLStringValue            `tfsdk:"compose_config"`
+	DesiredState    customtypes.CaseInsensitiveStringValue `tfsdk:"desired_state"`
+	StateTimeout    types.Int64                            `tfsdk:"state_timeout"`
+	State           types.String                           `tfsdk:"state"`
+	RestartTriggers types.Map                              `tfsdk:"restart_triggers"`
 }
 
 // NewAppResource creates a new AppResource.
@@ -116,7 +116,6 @@ func (r *AppResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 		},
 	}
 }
-
 
 func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data AppResourceModel

@@ -84,7 +84,6 @@ func (r *AppRegistryResource) Schema(ctx context.Context, req resource.SchemaReq
 	}
 }
 
-
 func (r *AppRegistryResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data AppRegistryResourceModel
 

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/terraform-provider-truenas/internal/services"
+	truenas "github.com/deevus/truenas-go"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -106,7 +106,6 @@ func TestVirtConfigResource_Schema(t *testing.T) {
 	}
 }
 
-
 // Test helpers
 
 func getVirtConfigResourceSchema(t *testing.T) resource.SchemaResponse {
@@ -123,31 +122,31 @@ func getVirtConfigResourceSchema(t *testing.T) resource.SchemaResponse {
 
 // virtConfigModelParams holds parameters for creating test model values.
 type virtConfigModelParams struct {
-	ID            interface{}
-	Bridge        interface{}
-	V4Network     interface{}
-	V6Network     interface{}
-	Pool interface{}
+	ID        interface{}
+	Bridge    interface{}
+	V4Network interface{}
+	V6Network interface{}
+	Pool      interface{}
 }
 
 func createVirtConfigModelValue(p virtConfigModelParams) tftypes.Value {
 	// Build the values map
 	values := map[string]tftypes.Value{
-		"id":             tftypes.NewValue(tftypes.String, p.ID),
-		"bridge":         tftypes.NewValue(tftypes.String, p.Bridge),
-		"v4_network":     tftypes.NewValue(tftypes.String, p.V4Network),
-		"v6_network":     tftypes.NewValue(tftypes.String, p.V6Network),
-		"pool": tftypes.NewValue(tftypes.String, p.Pool),
+		"id":         tftypes.NewValue(tftypes.String, p.ID),
+		"bridge":     tftypes.NewValue(tftypes.String, p.Bridge),
+		"v4_network": tftypes.NewValue(tftypes.String, p.V4Network),
+		"v6_network": tftypes.NewValue(tftypes.String, p.V6Network),
+		"pool":       tftypes.NewValue(tftypes.String, p.Pool),
 	}
 
 	// Create object type matching the schema
 	objectType := tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":             tftypes.String,
-			"bridge":         tftypes.String,
-			"v4_network":     tftypes.String,
-			"v6_network":     tftypes.String,
-			"pool": tftypes.String,
+			"id":         tftypes.String,
+			"bridge":     tftypes.String,
+			"v4_network": tftypes.String,
+			"v6_network": tftypes.String,
+			"pool":       tftypes.String,
 		},
 	}
 
@@ -175,10 +174,10 @@ func TestVirtConfigResource_Create_Success(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	planValue := createVirtConfigModelValue(virtConfigModelParams{
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.CreateRequest{
@@ -256,10 +255,10 @@ func TestVirtConfigResource_Create_PartialConfig(t *testing.T) {
 	schemaResp := getVirtConfigResourceSchema(t)
 	// Only set v4_network, leave others null
 	planValue := createVirtConfigModelValue(virtConfigModelParams{
-		Bridge:        nil,
-		V4Network:     "10.0.0.0/24",
-		V6Network:     nil,
-		Pool: nil,
+		Bridge:    nil,
+		V4Network: "10.0.0.0/24",
+		V6Network: nil,
+		Pool:      nil,
 	})
 
 	req := resource.CreateRequest{
@@ -329,10 +328,10 @@ func TestVirtConfigResource_Create_APIError(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	planValue := createVirtConfigModelValue(virtConfigModelParams{
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.CreateRequest{
@@ -378,11 +377,11 @@ func TestVirtConfigResource_Read_Success(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.ReadRequest{
@@ -442,11 +441,11 @@ func TestVirtConfigResource_Read_NullFields(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        nil,
-		V4Network:     "10.0.0.0/24",
-		V6Network:     nil,
-		Pool: nil,
+		ID:        "virt_config",
+		Bridge:    nil,
+		V4Network: "10.0.0.0/24",
+		V6Network: nil,
+		Pool:      nil,
 	})
 
 	req := resource.ReadRequest{
@@ -501,11 +500,11 @@ func TestVirtConfigResource_Read_APIError(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.ReadRequest{
@@ -551,20 +550,20 @@ func TestVirtConfigResource_Update_Success(t *testing.T) {
 
 	// Current state
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	// Updated plan
 	planValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br1",
-		V4Network:     "192.168.1.0/24",
-		V6Network:     "fd01::/64",
-		Pool: "storage",
+		ID:        "virt_config",
+		Bridge:    "br1",
+		V4Network: "192.168.1.0/24",
+		V6Network: "fd01::/64",
+		Pool:      "storage",
 	})
 
 	req := resource.UpdateRequest{
@@ -639,20 +638,20 @@ func TestVirtConfigResource_Update_APIError(t *testing.T) {
 
 	// Current state
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	// Updated plan
 	planValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br1",
-		V4Network:     "192.168.1.0/24",
-		V6Network:     "fd01::/64",
-		Pool: "storage",
+		ID:        "virt_config",
+		Bridge:    "br1",
+		V4Network: "192.168.1.0/24",
+		V6Network: "fd01::/64",
+		Pool:      "storage",
 	})
 
 	req := resource.UpdateRequest{
@@ -700,11 +699,11 @@ func TestVirtConfigResource_Delete_Success(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.DeleteRequest{
@@ -758,11 +757,11 @@ func TestVirtConfigResource_Delete_APIError(t *testing.T) {
 
 	schemaResp := getVirtConfigResourceSchema(t)
 	stateValue := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            "virt_config",
-		Bridge:        "br0",
-		V4Network:     "10.0.0.0/24",
-		V6Network:     "fd00::/64",
-		Pool: "tank",
+		ID:        "virt_config",
+		Bridge:    "br0",
+		V4Network: "10.0.0.0/24",
+		V6Network: "fd00::/64",
+		Pool:      "tank",
 	})
 
 	req := resource.DeleteRequest{
@@ -788,11 +787,11 @@ func TestVirtConfigResource_ImportState(t *testing.T) {
 
 	// Create an initial empty state with the correct schema
 	emptyState := createVirtConfigModelValue(virtConfigModelParams{
-		ID:            nil,
-		Bridge:        nil,
-		V4Network:     nil,
-		V6Network:     nil,
-		Pool: nil,
+		ID:        nil,
+		Bridge:    nil,
+		V4Network: nil,
+		V6Network: nil,
+		Pool:      nil,
 	})
 
 	req := resource.ImportStateRequest{
