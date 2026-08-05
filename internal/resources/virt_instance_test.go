@@ -2807,7 +2807,3 @@ func TestVirtInstanceResource_Read_AddressesEmptyWhenStopped(t *testing.T) {
 // strPtr returns a pointer to the given string.
 // Used by tests in this package (e.g. zvol_test.go).
 func strPtr(s string) *string { return &s }
-
-// int64Ptr returns a pointer to the given int64.
-// Used by tests in this package (e.g. zvol_test.go).
-func int64Ptr(i int64) *int64 { return &i }

@@ -780,7 +780,6 @@ func TestCloudSyncCredentialsResource_Create_WebDAV_MissingRequiredFields(t *tes
 	if resp.Diagnostics.ErrorsCount() != 4 {
 		t.Errorf("expected 4 error messages for url, vendor, user and pass, got: %s", strconv.Itoa(resp.Diagnostics.ErrorsCount()))
 	}
-
 }
 
 func TestCloudSyncCredentialsResource_Read_APIError(t *testing.T) {
