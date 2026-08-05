@@ -2,6 +2,16 @@ module github.com/deevus/terraform-provider-truenas
 
 go 1.25.5
 
+// Build toolchain, distinct from the `go` directive above (which is the
+// minimum language version consumers must support — deliberately left at
+// 1.25.5 so this does not force a floor on anyone).
+//
+// Pinned to a patch release because go1.25.5's standard library carries 12
+// vulnerabilities reachable from this code (net/url, crypto/tls, and others,
+// fixed across 1.25.6–1.25.12). actions/setup-go reads this line in
+// preference to the `go` directive, so CI builds and scans with it too.
+toolchain go1.25.12
+
 require (
 	github.com/deevus/truenas-go v0.5.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
