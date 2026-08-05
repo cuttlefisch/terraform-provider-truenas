@@ -28,3 +28,9 @@ terraform-provider-truenas_v*
 mise.local.toml
 coverage*.out
 fnox.local.toml
+
+# Local AI-assistant state and notes. Tracked here rather than only in
+# .git/info/exclude, which is per-clone: a fresh clone of this public repo
+# would otherwise start with no protection for these at all.
+.claude
+CLAUDE.local.md
