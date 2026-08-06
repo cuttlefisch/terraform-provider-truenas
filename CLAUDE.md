@@ -15,6 +15,17 @@ This repository contains a Terraform provider for TrueNAS SCALE and Community ed
 
 When asked to write an implementation plan, the context should include the current code coverage from `mise run coverage`. In the verification tasks, verify that the code coverage has either improved or maintained with the baseline. 
 
+### Releasing
+
+See `RELEASING.md`. Two things that are not guessable:
+
+- **truenas-go is tagged first**, then this repo's `go.mod` replace is bumped to
+  that tag, then this repo is tagged. `mise run check-versions` with
+  `CHECK_CLIENT_TAG=1` verifies the replace points at a real tag.
+- **A tag does not publish to the registry.** The goreleaser job is gated on the
+  `PUBLISH_TO_REGISTRY` repository variable; this fork has no signing key of its
+  own. `mise run release` computes the version and asks before doing anything.
+
 ### Finishing a development branch
 
 When finishing a development branch:

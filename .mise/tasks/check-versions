@@ -46,6 +46,34 @@ yml_sc=$(sed -n 's/.*staticcheck@\([0-9.]*\).*/\1/p' "$WORKFLOW" | head -1)
 mise_sc=$(sed -n 's/^staticcheck = "\(.*\)"$/\1/p' mise.toml)
 check "staticcheck" "$yml_sc" "$mise_sc" "$WORKFLOW" "mise.toml"
 
+# --- the client coupling ------------------------------------------------
+# go.mod names the truenas-go version TWICE: a `require` (kept at upstream's
+# version so this repo stays mergeable back to deevus) and a `replace` (the one
+# that actually decides what gets compiled). Nothing previously checked that
+# the replace pointed at a version that exists, so a typo would surface as an
+# opaque module-resolution failure rather than as a version mismatch.
+#
+# Release order is truenas-go first, then this bump. See RELEASING.md.
+CLIENT_REPLACE=$(sed -n 's|^replace github.com/deevus/truenas-go => github.com/cuttlefisch/truenas-go \(v[0-9][^ ]*\)$|\1|p' go.mod)
+if [ -z "$CLIENT_REPLACE" ]; then
+    echo "  MISSING  truenas-go replace directive not found in go.mod"
+    fail=1
+else
+    echo "  ok       truenas-go replace = $CLIENT_REPLACE"
+    # Offline by default: this runs in the `versions` CI job and must not fail
+    # because a network blipped. Set CHECK_CLIENT_TAG=1 to verify against the
+    # remote, which the release task does.
+    if [ "${CHECK_CLIENT_TAG:-0}" = "1" ]; then
+        if git ls-remote --tags --exit-code \
+             https://github.com/cuttlefisch/truenas-go "refs/tags/$CLIENT_REPLACE" >/dev/null 2>&1; then
+            echo "  ok       $CLIENT_REPLACE exists on cuttlefisch/truenas-go"
+        else
+            echo "  MISSING  $CLIENT_REPLACE is not a tag on cuttlefisch/truenas-go"
+            fail=1
+        fi
+    fi
+fi
+
 if [ "$fail" -ne 0 ]; then
     echo ""
     echo "Pinned versions disagree. Bump them together, then re-run." >&2

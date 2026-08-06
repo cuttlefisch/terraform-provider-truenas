@@ -30,9 +30,27 @@ trim = true
 
 [git]
 conventional_commits = true
-filter_unconventional = true
+
+# false, not true. Changed 2026-08-06.
+#
+# With it true, git-cliff rejects every non-conventional commit before any
+# parser runs and counts each as a parse error. Two things followed from that:
+# merge commits produced a permanent "N commits skipped due to parse errors"
+# warning (27 of 28 on truenas-go, 11 of 12 here), which hid any genuine parse
+# failure in the noise; and a conventional commit matching no parser was
+# dropped SILENTLY rather than surfacing.
+#
+# With it false, merge commits are skipped explicitly by the parser below, and
+# a genuinely non-conventional commit is rendered rather than vanishing.
+# Verified: the warning is gone and no merge lines leak into the output.
+filter_unconventional = false
+
 split_commits = false
 commit_parsers = [
+    # Merge commits are not conventional and never will be. This parser only
+    # takes effect because filter_unconventional is false above.
+    { message = "^Merge ", skip = true },
+
     { message = "^feat", group = "Added" },
     { message = "^fix", group = "Fixed" },
     { message = "^doc", group = "Documentation" },
@@ -40,6 +58,16 @@ commit_parsers = [
     { message = "^refactor", group = "Changed" },
     { message = "^style", group = "Changed" },
     { message = "^test", group = "Testing" },
+
+    # ci and build were MISSING until 2026-08-06. A conventional commit
+    # matching no parser is dropped, so every `ci:` and `build:` commit was
+    # absent from the changelog -- including the toolchain pin that resolved 12
+    # reachable CVEs, and the dependency change that made the provider consume
+    # this fork at all. Dependabot is configured to use both prefixes, so its
+    # PRs were invisible too.
+    { message = "^ci", group = "Build & CI" },
+    { message = "^build", group = "Build & CI" },
+
     { message = "^chore\\(release\\)", skip = true },
     { message = "^chore", group = "Miscellaneous" },
 ]
@@ -48,3 +76,17 @@ filter_commits = false
 tag_pattern = "v[0-9].*"
 topo_order = false
 sort_commits = "oldest"
+
+[bump]
+# Explicit rather than relying on git-cliff's defaults, because those defaults
+# behave differently either side of 1.0.
+#
+# We are deliberately on 0.x while ADR-003 (drops the mandatory SSH block),
+# ADR-006 (dataset delete behaviour) and ADR-007 (dataset schema) land -- 0.x
+# is the honest signal that compatibility is not yet guaranteed. This setting
+# means a breaking commit bumps the MINOR while we are 0.x, rather than cutting
+# 1.0.0 by accident: a one-way door should not be opened by a commit message.
+#
+# Flip this to true as part of deliberately cutting 1.0.0, not before.
+breaking_always_bump_major = false
+features_always_bump_minor = true

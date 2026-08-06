@@ -9,9 +9,37 @@ permissions:
   contents: write
 
 jobs:
+  # Always runs, and says what a tag push actually did. Without this, a tag on
+  # a fork that cannot publish is silently inert — or worse, produces a red X
+  # from a GPG step that was never going to work, which reads as "the release
+  # broke" rather than "this fork does not publish".
+  publish-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report whether this tag publishes
+        run: |
+          if [ "${{ vars.PUBLISH_TO_REGISTRY }}" = "true" ]; then
+            echo "::notice::PUBLISH_TO_REGISTRY is true — goreleaser will publish ${{ github.ref_name }} to the Terraform Registry."
+          else
+            echo "::notice::${{ github.ref_name }} tagged for tracking only. Registry publishing is OFF (repository variable PUBLISH_TO_REGISTRY is not 'true'). See RELEASING.md."
+          fi
+
   goreleaser:
-    # Only run on GitHub (not Forgejo)
-    if: github.server_url == 'https://github.com'
+    # Two gates, for two different reasons.
+    #
+    # server_url: upstream dual-hosts on Forgejo, where this job cannot run.
+    # Keep it — removing it breaks merge-compatibility.
+    #
+    # PUBLISH_TO_REGISTRY: this fork cannot publish today. It has no
+    # GPG_PRIVATE_KEY secret, and the committed GPG_PUBLIC_KEY.asc belongs to
+    # upstream (TrueNAS Provider CI <simon@simonhartcher.com>), so the import
+    # step would fail on every tag. main.go also still declares
+    # registry.terraform.io/deevus/truenas as its address.
+    #
+    # Set the variable to 'true' only once all of that is resolved — see the
+    # "Publishing to the registry" section of RELEASING.md.
+    if: github.server_url == 'https://github.com' && vars.PUBLISH_TO_REGISTRY == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

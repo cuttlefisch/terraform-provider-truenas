@@ -1,47 +1,131 @@
 #!/usr/bin/env bash
-#MISE description="Create a new release (updates changelog, tags, and pushes)"
-#USAGE arg "<version>" help="Version to release (e.g., 0.2.0)"
+#MISE description="Cut a release: compute the version, show the plan, confirm, tag"
+#USAGE arg "[version]" help="Override the computed version (e.g. 0.7.0). Omit to compute it."
 set -euo pipefail
 
-VERSION="${usage_version}"
+# Check -> Plan -> Confirm -> Apply, the same shape every mutating script in
+# this estate uses. A release is one-way in the ways that matter: a pushed tag
+# is public, a published version number cannot be reused, and Go module proxies
+# cache a version permanently. So the version is COMPUTED but never applied
+# without a human agreeing to it.
+#
+# Computed from conventional commits by git-cliff. That is a suggestion, not an
+# authority: a commit-type inference can be wrong -- a `build(deps):` that
+# swaps the whole client library reads as a patch -- and the confirmation step
+# is where a human overrules it. Pass an explicit version to do so.
+#
+# Release ORDER matters across the two repos. See RELEASING.md: truenas-go is
+# tagged FIRST, then this repo's go.mod replace is bumped to that tag, then
+# this repo is tagged. check-versions enforces that the replace points at a tag
+# that actually exists.
+#
+# NOTE: a tag here does NOT currently publish to the Terraform Registry. The
+# goreleaser job is gated on the PUBLISH_TO_REGISTRY repository variable,
+# because this fork has no GPG signing key of its own and the committed public
+# key belongs to upstream. See RELEASING.md for what claiming a namespace
+# would require.
 
-# Validate version format
-if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Error: Version must be in format X.Y.Z (e.g., 0.2.0)"
-    exit 1
-fi
+cd "$(dirname "$0")/../.."
 
-TAG="v${VERSION}"
+REQUESTED="${usage_version:-}"
 
-# Check if tag already exists
-if git rev-parse "$TAG" >/dev/null 2>&1; then
-    echo "Error: Tag $TAG already exists"
-    exit 1
-fi
+die() { echo "" >&2; echo "❌ $1" >&2; exit 1; }
+step() { echo ""; echo "==> $1"; }
 
-# Check for uncommitted changes
+# ---------------------------------------------------------------- CHECK -----
+step "Check"
+
+command -v git-cliff >/dev/null 2>&1 || die "git-cliff is not installed (mise.toml pins it)"
+
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+[ "$BRANCH" = "main" ] || die "on branch '$BRANCH'; releases are cut from main"
+
 if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "Error: You have uncommitted changes. Please commit or stash them first."
-    exit 1
+    die "working tree is dirty; commit or stash first"
 fi
 
-echo "Preparing release $TAG..."
+git fetch --quiet origin main
+LOCAL="$(git rev-parse HEAD)"
+REMOTE="$(git rev-parse '@{u}' 2>/dev/null || echo "")"
+[ -n "$REMOTE" ] || die "no upstream for main"
+if [ "$LOCAL" != "$REMOTE" ]; then
+    die "main differs from origin/main; pull or push first"
+fi
 
-# Generate changelog for this release
-git-cliff --tag "$TAG" -o CHANGELOG.md
+LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo "(none)")"
 
-# Commit the changelog
+# Nothing unreleased is a no-op, not a failure -- and it exits WITHOUT
+# prompting. A confirmation prompt for a change that would not happen trains
+# people to type yes without reading.
+UNRELEASED="$(git-cliff --unreleased --strip all 2>/dev/null | tr -d '[:space:]')"
+if [ -z "$UNRELEASED" ]; then
+    echo "  nothing unreleased since ${LAST_TAG}; nothing to do"
+    exit 0
+fi
+
+if [ -n "$REQUESTED" ]; then
+    [[ "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must be X.Y.Z, got '$REQUESTED'"
+    VERSION="v${REQUESTED}"
+    SOURCE="supplied on the command line"
+else
+    VERSION="$(git-cliff --bumped-version 2>/dev/null | tail -1)"
+    [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "git-cliff computed an unusable version: '$VERSION'"
+    SOURCE="computed by git-cliff from conventional commits"
+fi
+
+git rev-parse "$VERSION" >/dev/null 2>&1 && die "tag $VERSION already exists"
+
+echo "  branch:     $BRANCH (in sync with origin)"
+echo "  last tag:   $LAST_TAG"
+echo "  new tag:    $VERSION  [$SOURCE]"
+
+step "Check: full CI gate"
+./.mise/tasks/ci >/dev/null 2>&1 || die "mise run ci fails; fix that before releasing"
+echo "  ci passed"
+
+# ----------------------------------------------------------------- PLAN -----
+step "Plan"
+cat <<PLAN
+  1. prepend the unreleased section to CHANGELOG.md
+  2. commit it as "chore(release): prepare $VERSION"
+  3. create a SIGNED annotated tag $VERSION
+  4. print the push command -- this script does NOT push
+
+  Release notes for $VERSION:
+
+PLAN
+git-cliff --unreleased --tag "$VERSION" 2>/dev/null | sed 's/^/    /'
+
+# -------------------------------------------------------------- CONFIRM -----
+step "Confirm"
+echo "  This creates a commit and a tag on main. Pushing them is public and"
+echo "  permanent: a Go module version, once fetched, is cached by the module"
+echo "  proxy forever and cannot be changed or withdrawn."
+echo ""
+printf "  Type 'yes' to proceed: "
+read -r REPLY
+[ "$REPLY" = "yes" ] || die "aborted; nothing was changed"
+
+# ---------------------------------------------------------------- APPLY -----
+step "Apply"
+
+# --prepend, NOT a whole-history regeneration. Regenerating rewrites entries
+# that were published in earlier releases, so any config change silently
+# alters what users already read. Prepending touches only the new section.
+git-cliff --unreleased --tag "$VERSION" --prepend CHANGELOG.md 2>/dev/null
 git add CHANGELOG.md
-git commit -m "chore(release): prepare $TAG"
+git commit --quiet -m "chore(release): prepare $VERSION"
 
-# Create and push tag
-git tag -a "$TAG" -m "Release $TAG"
+# Signed, matching the machine's `tag.gpgsign = true`. The previous task used
+# `git tag -a` (annotated, unsigned), and five historical tags are lightweight.
+# Consistency starts here rather than by rewriting published tags, which would
+# break anyone who pinned one.
+git tag -s "$VERSION" -m "$VERSION"
 
+echo "  committed and tagged $VERSION"
 echo ""
-echo "Release $TAG prepared successfully!"
+echo "  Push it:"
+echo "    git push origin main && git push origin $VERSION"
 echo ""
-echo "Next steps:"
-echo "  git push origin main --tags    # Push to trigger GitHub Actions release"
-echo ""
-echo "Or to undo:"
-echo "  git tag -d $TAG && git reset --hard HEAD~1"
+echo "  Undo it:"
+echo "    git tag -d $VERSION && git reset --hard HEAD~1"
