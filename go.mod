@@ -56,7 +56,7 @@ require (
 // `module github.com/deevus/truenas-go`. Go resolves a replace to a different
 // repository regardless, verified with `go list -m`:
 //
-//     github.com/deevus/truenas-go v0.5.0 => github.com/cuttlefisch/truenas-go v0.6.0
+//     github.com/deevus/truenas-go v0.5.0 => github.com/cuttlefisch/truenas-go v0.7.0
 //
 // so every import path in this repo is unchanged and a rebase onto upstream
 // touches nothing but this block.
@@ -65,4 +65,4 @@ require (
 // containing it. At that point the require line above is enough on its own, and
 // leaving the replace here would silently pin the provider to a fork that has
 // stopped being the source of truth.
-replace github.com/deevus/truenas-go => github.com/cuttlefisch/truenas-go v0.6.0
+replace github.com/deevus/truenas-go => github.com/cuttlefisch/truenas-go v0.7.0

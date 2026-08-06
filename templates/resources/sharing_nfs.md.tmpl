@@ -1,0 +1,70 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile "examples/resources/sharing_nfs/main.tf" }}
+
+### Kerberos-secured export
+
+`security` is an ordered preference list. `KRB5` authenticates, `KRB5I` adds
+integrity, `KRB5P` adds encryption.
+
+```terraform
+resource "truenas_sharing_nfs" "secure" {
+  path     = "/mnt/tank/confidential"
+  networks = ["10.0.0.0/24"]
+  security = ["KRB5P", "KRB5I"]
+}
+```
+
+### Exposing snapshots
+
+`expose_snapshots` publishes the `.zfs/snapshot` directory to clients. It
+applies to NFSv4 only.
+
+```terraform
+resource "truenas_sharing_nfs" "with_snapshots" {
+  path             = "/mnt/tank/projects"
+  networks         = ["10.0.0.0/24"]
+  expose_snapshots = true
+}
+```
+
+## User mapping
+
+`maproot_*` and `mapall_*` are mutually exclusive, and the provider rejects a
+configuration that sets both:
+
+- **`maproot_user` / `maproot_group`** remap only the root user. Everyone else
+  keeps their own identity.
+- **`mapall_user` / `mapall_group`** remap *every* user, discarding client-side
+  identity entirely.
+
+Setting a `_group` without its matching `_user` is also rejected — the group
+alone has no effect, so accepting it would silently do nothing.
+
+## Access restriction
+
+An export that sets neither `hosts` nor `networks` may be mounted by any client
+that can reach the server. The provider emits a **warning** rather than an
+error: it is occasionally intended, and refusing it would break a legitimate
+configuration. Set `hosts` or `networks` to restrict access.
+
+## Import
+
+NFS exports can be imported using the numeric export ID:
+
+```shell
+terraform import truenas_sharing_nfs.example 1
+```
+
+{{ .SchemaMarkdown | trimspace }}

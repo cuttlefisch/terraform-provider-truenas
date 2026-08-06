@@ -18,6 +18,7 @@ type TrueNASServices struct {
 	Cron       truenas.CronServiceAPI
 	Dataset    truenas.DatasetServiceAPI
 	Filesystem truenas.FilesystemServiceAPI
+	SharingNFS truenas.SharingNFSServiceAPI
 	Snapshot   truenas.SnapshotServiceAPI
 	Virt       truenas.VirtServiceAPI
 	VM         truenas.VMServiceAPI

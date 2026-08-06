@@ -1,0 +1,26 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+Exactly one of `id` or `path` must be set. Setting both is an error: if they
+disagree there is no correct answer, so the provider refuses rather than
+picking one.
+
+## Example Usage
+
+{{ tffile "examples/data-sources/sharing_nfs/main.tf" }}
+
+## Ambiguous paths
+
+TrueNAS permits more than one export of the same path with different host
+restrictions. A `path` lookup that matches several exports is an **error**, not
+an arbitrary pick — look the export up by `id` instead.
+
+{{ .SchemaMarkdown | trimspace }}
