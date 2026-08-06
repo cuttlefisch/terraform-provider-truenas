@@ -11,22 +11,25 @@ import (
 	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/truenas-go/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ provider.Provider = &TrueNASProvider{}
 
 // TrueNASProviderModel describes the provider data model.
 type TrueNASProviderModel struct {
-	Host       types.String         `tfsdk:"host"`
-	AuthMethod types.String         `tfsdk:"auth_method"`
-	SSH        *SSHBlockModel       `tfsdk:"ssh"`
-	WebSocket  *WebSocketBlockModel `tfsdk:"websocket"`
-	RateLimit  types.Int64          `tfsdk:"rate_limit"`
-	MaxRetries types.Int64          `tfsdk:"max_retries"`
+	Host           types.String         `tfsdk:"host"`
+	AuthMethod     types.String         `tfsdk:"auth_method"`
+	SSH            *SSHBlockModel       `tfsdk:"ssh"`
+	WebSocket      *WebSocketBlockModel `tfsdk:"websocket"`
+	RateLimit      types.Int64          `tfsdk:"rate_limit"`
+	MaxRetries     types.Int64          `tfsdk:"max_retries"`
+	TrueNASVersion types.String         `tfsdk:"truenas_version"`
 }
 
 // SSHBlockModel describes the SSH configuration block.
@@ -87,6 +90,16 @@ func (p *TrueNASProvider) Schema(ctx context.Context, req provider.SchemaRequest
 			"max_retries": schema.Int64Attribute{
 				Description: "Maximum retry attempts for transient connection errors. Default: 3. " +
 					"Set to 0 to disable retries.",
+				Optional: true,
+			},
+			"truenas_version": schema.StringAttribute{
+				Description: "Override the detected TrueNAS version, e.g. \"25.10.5\" or " +
+					"\"TrueNAS-SCALE-25.04.1\". Normally the version is detected from the " +
+					"server and this should be left unset. Set it when detection reports a " +
+					"version that makes the provider choose the wrong API for your server — " +
+					"custom or nightly builds are the usual reason. An override that is " +
+					"wrong will select API methods the server does not have, so prefer " +
+					"fixing detection where you can.",
 				Optional: true,
 			},
 		},
@@ -372,19 +385,48 @@ func (p *TrueNASProvider) Configure(ctx context.Context, req provider.ConfigureR
 		return
 	}
 
-	// Build service registry
+	// Resolve the version ONCE, here, and hand the result to every service.
+	//
+	// The client detects the version during Connect and caches it, so this is a
+	// field read rather than a round trip. Resolving per call instead would
+	// re-derive the same answer on every operation and let a mid-apply
+	// reconnect silently change which API methods the provider picks.
 	version := finalClient.Version()
+	versionIsOverride := false
+	if !config.TrueNASVersion.IsNull() && !config.TrueNASVersion.IsUnknown() {
+		override, err := truenas.ParseVersion(config.TrueNASVersion.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(
+				path.Root("truenas_version"),
+				"Invalid TrueNAS Version Override",
+				fmt.Sprintf("Unable to parse truenas_version %q: %s. "+
+					"Expected something like \"25.10.5\" or \"TrueNAS-SCALE-25.04.1\".",
+					config.TrueNASVersion.ValueString(), err.Error()),
+			)
+			return
+		}
+		tflog.Warn(ctx, "TrueNAS version override in effect", map[string]any{
+			"detected": version.Raw,
+			"override": override.Raw,
+		})
+		version = override
+		versionIsOverride = true
+	}
+
+	// Build service registry
 	svc := &services.TrueNASServices{
-		Client:     finalClient,
-		App:        truenas.NewAppService(finalClient, version),
-		CloudSync:  truenas.NewCloudSyncService(finalClient, version),
-		Cron:       truenas.NewCronService(finalClient, version),
-		Dataset:    truenas.NewDatasetService(finalClient, version),
-		Filesystem: truenas.NewFilesystemService(finalClient, version),
-		SharingNFS: truenas.NewSharingNFSService(finalClient, version),
-		Snapshot:   truenas.NewSnapshotService(finalClient, version),
-		Virt:       truenas.NewVirtService(finalClient, version),
-		VM:         truenas.NewVMService(finalClient, version),
+		Version:           version,
+		VersionIsOverride: versionIsOverride,
+		Client:            finalClient,
+		App:               truenas.NewAppService(finalClient, version),
+		CloudSync:         truenas.NewCloudSyncService(finalClient, version),
+		Cron:              truenas.NewCronService(finalClient, version),
+		Dataset:           truenas.NewDatasetService(finalClient, version),
+		Filesystem:        truenas.NewFilesystemService(finalClient, version),
+		SharingNFS:        truenas.NewSharingNFSService(finalClient, version),
+		Snapshot:          truenas.NewSnapshotService(finalClient, version),
+		Virt:              truenas.NewVirtService(finalClient, version),
+		VM:                truenas.NewVMService(finalClient, version),
 	}
 
 	resp.DataSourceData = svc
@@ -396,6 +438,7 @@ func (p *TrueNASProvider) DataSources(ctx context.Context) []func() datasource.D
 		datasources.NewPoolDataSource,
 		datasources.NewDatasetDataSource,
 		datasources.NewSharingNFSDataSource,
+		datasources.NewSystemVersionDataSource,
 		datasources.NewSnapshotsDataSource,
 		datasources.NewCloudSyncCredentialsDataSource,
 		datasources.NewVirtConfigDataSource,

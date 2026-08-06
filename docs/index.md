@@ -59,6 +59,7 @@ provider "truenas" {
 - `max_retries` (Number) Maximum retry attempts for transient connection errors. Default: 3. Set to 0 to disable retries.
 - `rate_limit` (Number) Maximum API calls per minute. Default: 300 (5 per second). Set to 0 to disable rate limiting.
 - `ssh` (Block, Optional) SSH connection configuration. (see [below for nested schema](#nestedblock--ssh))
+- `truenas_version` (String) Override the detected TrueNAS version, e.g. "25.10.5" or "TrueNAS-SCALE-25.04.1". Normally the version is detected from the server and this should be left unset. Set it when detection reports a version that makes the provider choose the wrong API for your server — custom or nightly builds are the usual reason. An override that is wrong will select API methods the server does not have, so prefer fixing detection where you can.
 - `websocket` (Block, Optional) WebSocket connection configuration. Required when auth_method is 'websocket'. (see [below for nested schema](#nestedblock--websocket))
 
 <a id="nestedblock--ssh"></a>
@@ -88,6 +89,45 @@ Optional:
 - `max_retries` (Number) Maximum retry attempts for transient errors. Defaults to 3.
 - `port` (Number) WebSocket port. Defaults to 443.
 - `username` (String) TrueNAS username associated with the API key. Usually 'root'.
+
+## TrueNAS version handling
+
+The provider detects the server version **once**, when it is configured, and
+reuses that answer for every operation. Detection is not repeated per resource.
+
+**Version requirements are per resource, never provider-wide.** A resource that
+needs a newer TrueNAS refuses on its own and says so; every other resource keeps
+working against the same server. Connecting to an older server is therefore not
+an error in itself — you only hear about it if you actually use a resource that
+needs something newer.
+
+`truenas_system_version` reports what the provider resolved. Use it for
+version-conditional configuration, remembering that TrueNAS minors are calendar
+months: `25.04` precedes `25.10`.
+
+### Overriding detection
+
+`truenas_version` replaces the detected version:
+
+```terraform
+provider "truenas" {
+  host            = "truenas.local"
+  auth_method     = "websocket"
+  truenas_version = "25.10.5"
+  # ...
+}
+```
+
+Leave it unset unless detection is actively getting it wrong — custom and
+nightly builds are the usual reason. The override is an assertion, and an
+incorrect one makes the provider select API methods the server does not have,
+which surfaces as confusing middleware errors rather than a clear version
+message.
+
+Note that this overrides how the *provider* interprets the version. It does not
+bypass version detection inside the client: if the server reports a version
+string that cannot be parsed at all, the connection itself fails before this
+setting is consulted.
 
 ## Requirements
 

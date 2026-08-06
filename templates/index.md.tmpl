@@ -27,6 +27,45 @@ The provider currently supports SSH key-based authentication.
 
 {{ .SchemaMarkdown | trimspace }}
 
+## TrueNAS version handling
+
+The provider detects the server version **once**, when it is configured, and
+reuses that answer for every operation. Detection is not repeated per resource.
+
+**Version requirements are per resource, never provider-wide.** A resource that
+needs a newer TrueNAS refuses on its own and says so; every other resource keeps
+working against the same server. Connecting to an older server is therefore not
+an error in itself — you only hear about it if you actually use a resource that
+needs something newer.
+
+`truenas_system_version` reports what the provider resolved. Use it for
+version-conditional configuration, remembering that TrueNAS minors are calendar
+months: `25.04` precedes `25.10`.
+
+### Overriding detection
+
+`truenas_version` replaces the detected version:
+
+```terraform
+provider "truenas" {
+  host            = "truenas.local"
+  auth_method     = "websocket"
+  truenas_version = "25.10.5"
+  # ...
+}
+```
+
+Leave it unset unless detection is actively getting it wrong — custom and
+nightly builds are the usual reason. The override is an assertion, and an
+incorrect one makes the provider select API methods the server does not have,
+which surfaces as confusing middleware errors rather than a clear version
+message.
+
+Note that this overrides how the *provider* interprets the version. It does not
+bypass version detection inside the client: if the server reports a version
+string that cannot be parsed at all, the connection itself fails before this
+setting is consulted.
+
 ## Requirements
 
 - TrueNAS SCALE or TrueNAS Community

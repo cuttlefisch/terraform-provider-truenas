@@ -3,8 +3,10 @@ package provider
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/deevus/terraform-provider-truenas/internal/services"
 	truenas "github.com/deevus/truenas-go"
 	"github.com/deevus/truenas-go/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -16,6 +18,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
+
+// providerObjectType derives the provider's tftypes.Object from the schema
+// itself rather than restating it.
+//
+// It was restated in four places, and adding one provider attribute broke
+// every Configure test with "Struct defines fields not found in object".
+// Deriving it means a new attribute is picked up automatically and the tests
+// keep testing behaviour instead of tracking the schema by hand.
+func providerObjectType(t *testing.T) tftypes.Object {
+	t.Helper()
+	schemaResp := &provider.SchemaResponse{}
+	New("1.0.0")().Schema(context.Background(), provider.SchemaRequest{}, schemaResp)
+	return schemaResp.Schema.Type().TerraformType(context.Background()).(tftypes.Object)
+}
 
 // mockClientFactory returns pre-configured mock clients for testing
 type mockClientFactory struct {
@@ -341,15 +357,7 @@ func createTestConfigureRequest(t *testing.T, host, authMethod string, ssh *SSHB
 
 	// Build SSH block value
 	var sshValue tftypes.Value
-	sshObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"port":                 tftypes.Number,
-			"user":                 tftypes.String,
-			"private_key":          tftypes.String,
-			"host_key_fingerprint": tftypes.String,
-			"max_sessions":         tftypes.Number,
-		},
-	}
+	sshObjectType := providerObjectType(t).AttributeTypes["ssh"].(tftypes.Object)
 	if ssh == nil {
 		sshValue = tftypes.NewValue(sshObjectType, nil)
 	} else {
@@ -398,35 +406,18 @@ func createTestConfigureRequest(t *testing.T, host, authMethod string, ssh *SSHB
 	}
 
 	// Build WebSocket block value (null for these tests)
-	websocketObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"api_key":              tftypes.String,
-			"port":                 tftypes.Number,
-			"insecure_skip_verify": tftypes.Bool,
-			"max_concurrent":       tftypes.Number,
-			"connect_timeout":      tftypes.Number,
-			"max_retries":          tftypes.Number,
-		},
-	}
+	websocketObjectType := providerObjectType(t).AttributeTypes["websocket"].(tftypes.Object)
 	websocketValue := tftypes.NewValue(websocketObjectType, nil)
 
 	// Build config value
-	configValue := tftypes.NewValue(tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"host":        tftypes.String,
-			"auth_method": tftypes.String,
-			"ssh":         sshObjectType,
-			"websocket":   websocketObjectType,
-			"rate_limit":  tftypes.Number,
-			"max_retries": tftypes.Number,
-		},
-	}, map[string]tftypes.Value{
-		"host":        tftypes.NewValue(tftypes.String, host),
-		"auth_method": tftypes.NewValue(tftypes.String, authMethod),
-		"ssh":         sshValue,
-		"websocket":   websocketValue,
-		"rate_limit":  tftypes.NewValue(tftypes.Number, nil),
-		"max_retries": tftypes.NewValue(tftypes.Number, nil),
+	configValue := tftypes.NewValue(providerObjectType(t), map[string]tftypes.Value{
+		"host":            tftypes.NewValue(tftypes.String, host),
+		"auth_method":     tftypes.NewValue(tftypes.String, authMethod),
+		"ssh":             sshValue,
+		"websocket":       websocketValue,
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, nil),
 	})
 
 	config, diags := tfsdk.Config{
@@ -558,33 +549,17 @@ func TestProvider_Configure_ConfigParseError(t *testing.T) {
 	p.Schema(context.Background(), schemaReq, schemaResp)
 
 	// Create an invalid config value with wrong type (number instead of string for host)
-	sshObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"port":                 tftypes.Number,
-			"user":                 tftypes.String,
-			"private_key":          tftypes.String,
-			"host_key_fingerprint": tftypes.String,
-			"max_sessions":         tftypes.Number,
-		},
-	}
-	websocketObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"api_key":              tftypes.String,
-			"port":                 tftypes.Number,
-			"insecure_skip_verify": tftypes.Bool,
-			"max_concurrent":       tftypes.Number,
-			"connect_timeout":      tftypes.Number,
-			"max_retries":          tftypes.Number,
-		},
-	}
+	sshObjectType := providerObjectType(t).AttributeTypes["ssh"].(tftypes.Object)
+	websocketObjectType := providerObjectType(t).AttributeTypes["websocket"].(tftypes.Object)
 	invalidConfigValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"host":        tftypes.Number, // Wrong type!
-			"auth_method": tftypes.String,
-			"ssh":         sshObjectType,
-			"websocket":   websocketObjectType,
-			"rate_limit":  tftypes.Number,
-			"max_retries": tftypes.Number,
+			"host":            tftypes.Number, // Wrong type!
+			"auth_method":     tftypes.String,
+			"ssh":             sshObjectType,
+			"websocket":       websocketObjectType,
+			"rate_limit":      tftypes.Number,
+			"max_retries":     tftypes.Number,
+			"truenas_version": tftypes.String,
 		},
 	}, map[string]tftypes.Value{
 		"host":        tftypes.NewValue(tftypes.Number, 123), // Wrong type!
@@ -596,9 +571,10 @@ func TestProvider_Configure_ConfigParseError(t *testing.T) {
 			"host_key_fingerprint": tftypes.NewValue(tftypes.String, testHostKeyFingerprint),
 			"max_sessions":         tftypes.NewValue(tftypes.Number, nil),
 		}),
-		"websocket":   tftypes.NewValue(websocketObjectType, nil),
-		"rate_limit":  tftypes.NewValue(tftypes.Number, nil),
-		"max_retries": tftypes.NewValue(tftypes.Number, nil),
+		"websocket":       tftypes.NewValue(websocketObjectType, nil),
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, nil),
 	})
 
 	config := tfsdk.Config{
@@ -630,35 +606,9 @@ func TestProvider_Configure_InvalidSSHClient(t *testing.T) {
 	p.Schema(context.Background(), schemaReq, schemaResp)
 
 	// Create config with empty private_key (this will fail client validation)
-	sshObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"port":                 tftypes.Number,
-			"user":                 tftypes.String,
-			"private_key":          tftypes.String,
-			"host_key_fingerprint": tftypes.String,
-			"max_sessions":         tftypes.Number,
-		},
-	}
-	websocketObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"api_key":              tftypes.String,
-			"port":                 tftypes.Number,
-			"insecure_skip_verify": tftypes.Bool,
-			"max_concurrent":       tftypes.Number,
-			"connect_timeout":      tftypes.Number,
-			"max_retries":          tftypes.Number,
-		},
-	}
-	configValue := tftypes.NewValue(tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"host":        tftypes.String,
-			"auth_method": tftypes.String,
-			"ssh":         sshObjectType,
-			"websocket":   websocketObjectType,
-			"rate_limit":  tftypes.Number,
-			"max_retries": tftypes.Number,
-		},
-	}, map[string]tftypes.Value{
+	sshObjectType := providerObjectType(t).AttributeTypes["ssh"].(tftypes.Object)
+	websocketObjectType := providerObjectType(t).AttributeTypes["websocket"].(tftypes.Object)
+	configValue := tftypes.NewValue(providerObjectType(t), map[string]tftypes.Value{
 		"host":        tftypes.NewValue(tftypes.String, "truenas.local"),
 		"auth_method": tftypes.NewValue(tftypes.String, "ssh"),
 		"ssh": tftypes.NewValue(sshObjectType, map[string]tftypes.Value{
@@ -668,9 +618,10 @@ func TestProvider_Configure_InvalidSSHClient(t *testing.T) {
 			"host_key_fingerprint": tftypes.NewValue(tftypes.String, testHostKeyFingerprint),
 			"max_sessions":         tftypes.NewValue(tftypes.Number, nil),
 		}),
-		"websocket":   tftypes.NewValue(websocketObjectType, nil),
-		"rate_limit":  tftypes.NewValue(tftypes.Number, nil),
-		"max_retries": tftypes.NewValue(tftypes.Number, nil),
+		"websocket":       tftypes.NewValue(websocketObjectType, nil),
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, nil),
 	})
 
 	config := tfsdk.Config{
@@ -785,15 +736,7 @@ func createTestConfigureRequestWithWebSocket(t *testing.T, host, authMethod stri
 
 	// Build SSH block value
 	var sshValue tftypes.Value
-	sshObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"port":                 tftypes.Number,
-			"user":                 tftypes.String,
-			"private_key":          tftypes.String,
-			"host_key_fingerprint": tftypes.String,
-			"max_sessions":         tftypes.Number,
-		},
-	}
+	sshObjectType := providerObjectType(t).AttributeTypes["ssh"].(tftypes.Object)
 	if ssh == nil {
 		sshValue = tftypes.NewValue(sshObjectType, nil)
 	} else {
@@ -843,17 +786,7 @@ func createTestConfigureRequestWithWebSocket(t *testing.T, host, authMethod stri
 
 	// Build WebSocket block value
 	var websocketValue tftypes.Value
-	websocketObjectType := tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"username":             tftypes.String,
-			"api_key":              tftypes.String,
-			"port":                 tftypes.Number,
-			"insecure_skip_verify": tftypes.Bool,
-			"max_concurrent":       tftypes.Number,
-			"connect_timeout":      tftypes.Number,
-			"max_retries":          tftypes.Number,
-		},
-	}
+	websocketObjectType := providerObjectType(t).AttributeTypes["websocket"].(tftypes.Object)
 	if ws == nil {
 		websocketValue = tftypes.NewValue(websocketObjectType, nil)
 	} else {
@@ -918,22 +851,14 @@ func createTestConfigureRequestWithWebSocket(t *testing.T, host, authMethod stri
 	}
 
 	// Build config value
-	configValue := tftypes.NewValue(tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"host":        tftypes.String,
-			"auth_method": tftypes.String,
-			"ssh":         sshObjectType,
-			"websocket":   websocketObjectType,
-			"rate_limit":  tftypes.Number,
-			"max_retries": tftypes.Number,
-		},
-	}, map[string]tftypes.Value{
-		"host":        tftypes.NewValue(tftypes.String, host),
-		"auth_method": tftypes.NewValue(tftypes.String, authMethod),
-		"ssh":         sshValue,
-		"websocket":   websocketValue,
-		"rate_limit":  tftypes.NewValue(tftypes.Number, nil),
-		"max_retries": tftypes.NewValue(tftypes.Number, nil),
+	configValue := tftypes.NewValue(providerObjectType(t), map[string]tftypes.Value{
+		"host":            tftypes.NewValue(tftypes.String, host),
+		"auth_method":     tftypes.NewValue(tftypes.String, authMethod),
+		"ssh":             sshValue,
+		"websocket":       websocketValue,
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, nil),
 	})
 
 	config, diags := tfsdk.Config{
@@ -1425,5 +1350,190 @@ func TestProvider_Configure_WebSocketSSHConnectError(t *testing.T) {
 	}
 	if !found {
 		t.Error("expected error detail to contain 'ssh connection refused'")
+	}
+}
+
+// --- truenas_version override ------------------------------------------------
+
+// configureWithVersionOverride runs Configure against a mock server reporting
+// detectedVersion, with truenas_version set to override (nil leaves it unset).
+func configureWithVersionOverride(t *testing.T, detected truenas.Version, override any) *provider.ConfigureResponse {
+	t.Helper()
+
+	p := New("1.0.0")()
+	tp := p.(*TrueNASProvider)
+	tp.factory = &mockClientFactory{sshClient: newTestMockClient(detected)}
+
+	schemaResp := &provider.SchemaResponse{}
+	p.Schema(context.Background(), provider.SchemaRequest{}, schemaResp)
+
+	objType := providerObjectType(t)
+	sshObjectType := objType.AttributeTypes["ssh"].(tftypes.Object)
+
+	configValue := tftypes.NewValue(objType, map[string]tftypes.Value{
+		"host":        tftypes.NewValue(tftypes.String, "truenas.local"),
+		"auth_method": tftypes.NewValue(tftypes.String, "ssh"),
+		"ssh": tftypes.NewValue(sshObjectType, map[string]tftypes.Value{
+			"port":                 tftypes.NewValue(tftypes.Number, nil),
+			"user":                 tftypes.NewValue(tftypes.String, nil),
+			"private_key":          tftypes.NewValue(tftypes.String, testPrivateKey),
+			"host_key_fingerprint": tftypes.NewValue(tftypes.String, testHostKeyFingerprint),
+			"max_sessions":         tftypes.NewValue(tftypes.Number, nil),
+		}),
+		"websocket":       tftypes.NewValue(objType.AttributeTypes["websocket"].(tftypes.Object), nil),
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, override),
+	})
+
+	resp := &provider.ConfigureResponse{}
+	p.Configure(context.Background(), provider.ConfigureRequest{
+		Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: configValue},
+	}, resp)
+	return resp
+}
+
+func configuredServices(t *testing.T, resp *provider.ConfigureResponse) *services.TrueNASServices {
+	t.Helper()
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics.Errors())
+	}
+	svc, ok := resp.ResourceData.(*services.TrueNASServices)
+	if !ok {
+		t.Fatalf("ResourceData is %T, want *services.TrueNASServices", resp.ResourceData)
+	}
+	return svc
+}
+
+// Unset override: the detected version is what every service sees.
+func TestProvider_Configure_VersionDetectedByDefault(t *testing.T) {
+	detected := truenas.Version{Major: 25, Minor: 4, Patch: 1, Raw: "TrueNAS-SCALE-25.04.1"}
+	svc := configuredServices(t, configureWithVersionOverride(t, detected, nil))
+
+	if svc.Version.Minor != 4 || svc.Version.Major != 25 {
+		t.Errorf("Version = %d.%d, want 25.4", svc.Version.Major, svc.Version.Minor)
+	}
+	if svc.Version.Raw != "TrueNAS-SCALE-25.04.1" {
+		t.Errorf("Raw = %q", svc.Version.Raw)
+	}
+	if svc.VersionIsOverride {
+		t.Error("VersionIsOverride = true with no override set")
+	}
+}
+
+// The override must actually replace the detected version, since that is what
+// selects API methods downstream.
+func TestProvider_Configure_VersionOverrideWins(t *testing.T) {
+	detected := truenas.Version{Major: 25, Minor: 4, Patch: 1, Raw: "TrueNAS-SCALE-25.04.1"}
+	svc := configuredServices(t, configureWithVersionOverride(t, detected, "TrueNAS-SCALE-25.10.5"))
+
+	if svc.Version.Minor != 10 {
+		t.Errorf("Version.Minor = %d, want 10 — the override, not the detected 4", svc.Version.Minor)
+	}
+	if !svc.VersionIsOverride {
+		t.Error("VersionIsOverride = false, want true")
+	}
+	// The gating decision downstream must follow the override.
+	if !svc.Version.AtLeast(25, 10) {
+		t.Error("overridden version does not satisfy a 25.10 floor")
+	}
+}
+
+// A bare "25.10.5" with no TrueNAS- prefix is the form an operator is most
+// likely to type, so it has to work.
+func TestProvider_Configure_VersionOverrideBareNumeric(t *testing.T) {
+	detected := truenas.Version{Major: 25, Minor: 4, Patch: 1, Raw: "TrueNAS-SCALE-25.04.1"}
+	svc := configuredServices(t, configureWithVersionOverride(t, detected, "25.10.5"))
+
+	if svc.Version.Major != 25 || svc.Version.Minor != 10 || svc.Version.Patch != 5 {
+		t.Errorf("Version = %d.%d.%d, want 25.10.5",
+			svc.Version.Major, svc.Version.Minor, svc.Version.Patch)
+	}
+}
+
+// An unparseable override must fail loudly at configure time. Silently falling
+// back to the detected version would leave the operator believing an override
+// is in effect when it is not.
+func TestProvider_Configure_VersionOverrideInvalid(t *testing.T) {
+	detected := truenas.Version{Major: 25, Minor: 4, Patch: 1, Raw: "TrueNAS-SCALE-25.04.1"}
+	resp := configureWithVersionOverride(t, detected, "not-a-version")
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected an error for an unparseable truenas_version")
+	}
+	if resp.ResourceData != nil {
+		t.Error("ResourceData was populated despite the error; configure must not half-succeed")
+	}
+	e := resp.Diagnostics.Errors()[0]
+	if !strings.Contains(e.Detail(), "not-a-version") {
+		t.Errorf("detail should quote the offending value, got %q", e.Detail())
+	}
+	// The message has to show the accepted shape, or the operator is guessing.
+	if !strings.Contains(e.Detail(), "25.") {
+		t.Errorf("detail should give an example of a valid version, got %q", e.Detail())
+	}
+}
+
+// An empty string is not a version. Treating it as "unset" would silently
+// ignore a configuration the operator wrote on purpose.
+func TestProvider_Configure_VersionOverrideEmptyString(t *testing.T) {
+	detected := truenas.Version{Major: 25, Minor: 4, Patch: 1, Raw: "TrueNAS-SCALE-25.04.1"}
+	resp := configureWithVersionOverride(t, detected, "")
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected an error for an empty truenas_version")
+	}
+}
+
+// Documents a real limitation, so that changing it is a deliberate act rather
+// than an accident: truenas_version overrides how the PROVIDER interprets the
+// version, but it does not bypass detection inside the client. If the server
+// reports something the client cannot parse, Connect fails first and the
+// override is never consulted.
+//
+// Making the override rescue this case requires accepting a version in
+// client.SSHConfig/WebSocketConfig upstream in truenas-go.
+func TestProvider_Configure_VersionOverrideDoesNotRescueConnectFailure(t *testing.T) {
+	p := New("1.0.0")()
+	tp := p.(*TrueNASProvider)
+	tp.factory = &mockClientFactory{
+		sshClient: &client.MockClient{
+			ConnectFunc: func(ctx context.Context) error {
+				return errors.New("unable to parse version from \"TrueNAS-nightly\"")
+			},
+		},
+	}
+
+	schemaResp := &provider.SchemaResponse{}
+	p.Schema(context.Background(), provider.SchemaRequest{}, schemaResp)
+
+	objType := providerObjectType(t)
+	sshObjectType := objType.AttributeTypes["ssh"].(tftypes.Object)
+	configValue := tftypes.NewValue(objType, map[string]tftypes.Value{
+		"host":        tftypes.NewValue(tftypes.String, "truenas.local"),
+		"auth_method": tftypes.NewValue(tftypes.String, "ssh"),
+		"ssh": tftypes.NewValue(sshObjectType, map[string]tftypes.Value{
+			"port":                 tftypes.NewValue(tftypes.Number, nil),
+			"user":                 tftypes.NewValue(tftypes.String, nil),
+			"private_key":          tftypes.NewValue(tftypes.String, testPrivateKey),
+			"host_key_fingerprint": tftypes.NewValue(tftypes.String, testHostKeyFingerprint),
+			"max_sessions":         tftypes.NewValue(tftypes.Number, nil),
+		}),
+		"websocket":       tftypes.NewValue(objType.AttributeTypes["websocket"].(tftypes.Object), nil),
+		"rate_limit":      tftypes.NewValue(tftypes.Number, nil),
+		"max_retries":     tftypes.NewValue(tftypes.Number, nil),
+		"truenas_version": tftypes.NewValue(tftypes.String, "25.10.5"),
+	})
+
+	resp := &provider.ConfigureResponse{}
+	p.Configure(context.Background(), provider.ConfigureRequest{
+		Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: configValue},
+	}, resp)
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected the connect failure to surface despite the override")
+	}
+	if resp.ResourceData != nil {
+		t.Error("ResourceData populated despite a failed connect")
 	}
 }

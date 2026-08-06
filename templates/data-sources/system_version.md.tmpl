@@ -1,0 +1,35 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+This data source makes **no API call**. The version is detected once when the
+provider is configured and cached, so reading it here is free and always agrees
+with the version the provider is actually acting on — including when a
+`truenas_version` override is in effect.
+
+## Example Usage
+
+{{ tffile "examples/data-sources/system_version/main.tf" }}
+
+## Comparing versions
+
+TrueNAS minor versions are **calendar months**, not ordinary decimals. `25.10`
+comes *after* `25.04`, but a naive string or decimal comparison puts it first.
+Compare `major` and `minor` as separate integers, as the example above does.
+
+## Detected versus overridden
+
+`is_override` reports where the version came from. It is `false` for a version
+read from the server and `true` when the provider's `truenas_version` attribute
+supplied it. An operator debugging a version-dependent problem needs to know
+which of the two they are looking at, because an override is an assertion that
+can be wrong.
+
+{{ .SchemaMarkdown | trimspace }}
