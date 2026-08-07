@@ -403,6 +403,29 @@ func createDatasetResourceModelWithPerms(id, pool, path, parent, name, mountPath
 	return createDatasetResourceModelFull(id, pool, path, parent, name, mountPath, mountPath, compression, quota, refquota, atime, forceDestroy, mode, uid, gid)
 }
 
+// newDatasetValue builds a dataset object value from the SCHEMA's own type,
+// filling every attribute the caller did not supply with a null.
+//
+// The object was previously restated by hand here, so adding an attribute to
+// the resource broke every test with "Struct defines fields not found in
+// object". Deriving it means a new attribute costs nothing and the tests keep
+// testing behaviour rather than tracking the schema.
+func newDatasetValue(vals map[string]tftypes.Value) tftypes.Value {
+	resp := &resource.SchemaResponse{}
+	NewDatasetResource().Schema(context.Background(), resource.SchemaRequest{}, resp)
+	objType := resp.Schema.Type().TerraformType(context.Background()).(tftypes.Object)
+
+	full := make(map[string]tftypes.Value, len(objType.AttributeTypes))
+	for name, typ := range objType.AttributeTypes {
+		if v, ok := vals[name]; ok {
+			full[name] = v
+			continue
+		}
+		full[name] = tftypes.NewValue(typ, nil)
+	}
+	return tftypes.NewValue(objType, full)
+}
+
 // createDatasetResourceModelFull creates a tftypes.Value for the dataset resource model with all fields
 func createDatasetResourceModelFull(id, pool, path, parent, name, mountPath, fullPath, compression, quota, refquota, atime, forceDestroy, mode, uid, gid interface{}) tftypes.Value {
 	return createDatasetResourceModelWithSnapshot(id, pool, path, parent, name, mountPath, fullPath, compression, quota, refquota, atime, forceDestroy, mode, uid, gid, nil)
@@ -410,26 +433,7 @@ func createDatasetResourceModelFull(id, pool, path, parent, name, mountPath, ful
 
 // createDatasetResourceModelWithSnapshot creates a tftypes.Value for the dataset resource model with all fields including snapshot_id
 func createDatasetResourceModelWithSnapshot(id, pool, path, parent, name, mountPath, fullPath, compression, quota, refquota, atime, forceDestroy, mode, uid, gid, snapshotID interface{}) tftypes.Value {
-	return tftypes.NewValue(tftypes.Object{
-		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.String,
-			"pool":          tftypes.String,
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
-			"snapshot_id":   tftypes.String,
-		},
-	}, map[string]tftypes.Value{
+	return newDatasetValue(map[string]tftypes.Value{
 		"id":            tftypes.NewValue(tftypes.String, id),
 		"pool":          tftypes.NewValue(tftypes.String, pool),
 		"path":          tftypes.NewValue(tftypes.String, path),
@@ -1633,38 +1637,46 @@ func TestDatasetResource_Create_PlanParseError(t *testing.T) {
 	// Create an invalid plan value with wrong type
 	planValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.String,
-			"pool":          tftypes.Number, // Wrong type!
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
+			"id":              tftypes.String,
+			"pool":            tftypes.Number, // Wrong type!
+			"path":            tftypes.String,
+			"parent":          tftypes.String,
+			"name":            tftypes.String,
+			"mount_path":      tftypes.String,
+			"full_path":       tftypes.String,
+			"compression":     tftypes.String,
+			"quota":           tftypes.String,
+			"refquota":        tftypes.String,
+			"atime":           tftypes.String,
+			"mode":            tftypes.String,
+			"uid":             tftypes.Number,
+			"gid":             tftypes.Number,
+			"force_destroy":   tftypes.Bool,
+			"acltype":         tftypes.String,
+			"aclmode":         tftypes.String,
+			"casesensitivity": tftypes.String,
+			"share_type":      tftypes.String,
 		},
 	}, map[string]tftypes.Value{
-		"id":            tftypes.NewValue(tftypes.String, nil),
-		"pool":          tftypes.NewValue(tftypes.Number, 123), // Wrong type!
-		"path":          tftypes.NewValue(tftypes.String, "apps"),
-		"parent":        tftypes.NewValue(tftypes.String, nil),
-		"name":          tftypes.NewValue(tftypes.String, nil),
-		"mount_path":    tftypes.NewValue(tftypes.String, nil),
-		"full_path":     tftypes.NewValue(tftypes.String, nil),
-		"compression":   tftypes.NewValue(tftypes.String, nil),
-		"quota":         tftypes.NewValue(tftypes.String, nil),
-		"refquota":      tftypes.NewValue(tftypes.String, nil),
-		"atime":         tftypes.NewValue(tftypes.String, nil),
-		"mode":          tftypes.NewValue(tftypes.String, nil),
-		"uid":           tftypes.NewValue(tftypes.Number, nil),
-		"gid":           tftypes.NewValue(tftypes.Number, nil),
-		"force_destroy": tftypes.NewValue(tftypes.Bool, nil),
+		"id":              tftypes.NewValue(tftypes.String, nil),
+		"pool":            tftypes.NewValue(tftypes.Number, 123), // Wrong type!
+		"path":            tftypes.NewValue(tftypes.String, "apps"),
+		"parent":          tftypes.NewValue(tftypes.String, nil),
+		"name":            tftypes.NewValue(tftypes.String, nil),
+		"mount_path":      tftypes.NewValue(tftypes.String, nil),
+		"full_path":       tftypes.NewValue(tftypes.String, nil),
+		"compression":     tftypes.NewValue(tftypes.String, nil),
+		"quota":           tftypes.NewValue(tftypes.String, nil),
+		"refquota":        tftypes.NewValue(tftypes.String, nil),
+		"atime":           tftypes.NewValue(tftypes.String, nil),
+		"mode":            tftypes.NewValue(tftypes.String, nil),
+		"uid":             tftypes.NewValue(tftypes.Number, nil),
+		"gid":             tftypes.NewValue(tftypes.Number, nil),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, nil),
+		"acltype":         tftypes.NewValue(tftypes.String, nil),
+		"aclmode":         tftypes.NewValue(tftypes.String, nil),
+		"casesensitivity": tftypes.NewValue(tftypes.String, nil),
+		"share_type":      tftypes.NewValue(tftypes.String, nil),
 	})
 
 	req := resource.CreateRequest{
@@ -1698,38 +1710,46 @@ func TestDatasetResource_Read_StateParseError(t *testing.T) {
 	// Create an invalid state value with wrong type
 	stateValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.Number, // Wrong type!
-			"pool":          tftypes.String,
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
+			"id":              tftypes.Number, // Wrong type!
+			"pool":            tftypes.String,
+			"path":            tftypes.String,
+			"parent":          tftypes.String,
+			"name":            tftypes.String,
+			"mount_path":      tftypes.String,
+			"full_path":       tftypes.String,
+			"compression":     tftypes.String,
+			"quota":           tftypes.String,
+			"refquota":        tftypes.String,
+			"atime":           tftypes.String,
+			"mode":            tftypes.String,
+			"uid":             tftypes.Number,
+			"gid":             tftypes.Number,
+			"force_destroy":   tftypes.Bool,
+			"acltype":         tftypes.String,
+			"aclmode":         tftypes.String,
+			"casesensitivity": tftypes.String,
+			"share_type":      tftypes.String,
 		},
 	}, map[string]tftypes.Value{
-		"id":            tftypes.NewValue(tftypes.Number, 123), // Wrong type!
-		"pool":          tftypes.NewValue(tftypes.String, "storage"),
-		"path":          tftypes.NewValue(tftypes.String, "apps"),
-		"parent":        tftypes.NewValue(tftypes.String, nil),
-		"name":          tftypes.NewValue(tftypes.String, nil),
-		"mount_path":    tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
-		"full_path":     tftypes.NewValue(tftypes.String, nil),
-		"compression":   tftypes.NewValue(tftypes.String, "lz4"),
-		"quota":         tftypes.NewValue(tftypes.String, nil),
-		"refquota":      tftypes.NewValue(tftypes.String, nil),
-		"atime":         tftypes.NewValue(tftypes.String, nil),
-		"mode":          tftypes.NewValue(tftypes.String, nil),
-		"uid":           tftypes.NewValue(tftypes.Number, nil),
-		"gid":           tftypes.NewValue(tftypes.Number, nil),
-		"force_destroy": tftypes.NewValue(tftypes.Bool, nil),
+		"id":              tftypes.NewValue(tftypes.Number, 123), // Wrong type!
+		"pool":            tftypes.NewValue(tftypes.String, "storage"),
+		"path":            tftypes.NewValue(tftypes.String, "apps"),
+		"parent":          tftypes.NewValue(tftypes.String, nil),
+		"name":            tftypes.NewValue(tftypes.String, nil),
+		"mount_path":      tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
+		"full_path":       tftypes.NewValue(tftypes.String, nil),
+		"compression":     tftypes.NewValue(tftypes.String, "lz4"),
+		"quota":           tftypes.NewValue(tftypes.String, nil),
+		"refquota":        tftypes.NewValue(tftypes.String, nil),
+		"atime":           tftypes.NewValue(tftypes.String, nil),
+		"mode":            tftypes.NewValue(tftypes.String, nil),
+		"uid":             tftypes.NewValue(tftypes.Number, nil),
+		"gid":             tftypes.NewValue(tftypes.Number, nil),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, nil),
+		"acltype":         tftypes.NewValue(tftypes.String, nil),
+		"aclmode":         tftypes.NewValue(tftypes.String, nil),
+		"casesensitivity": tftypes.NewValue(tftypes.String, nil),
+		"share_type":      tftypes.NewValue(tftypes.String, nil),
 	})
 
 	req := resource.ReadRequest{
@@ -1766,38 +1786,46 @@ func TestDatasetResource_Update_PlanParseError(t *testing.T) {
 	// Invalid plan with wrong type
 	planValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.String,
-			"pool":          tftypes.Number, // Wrong type!
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
+			"id":              tftypes.String,
+			"pool":            tftypes.Number, // Wrong type!
+			"path":            tftypes.String,
+			"parent":          tftypes.String,
+			"name":            tftypes.String,
+			"mount_path":      tftypes.String,
+			"full_path":       tftypes.String,
+			"compression":     tftypes.String,
+			"quota":           tftypes.String,
+			"refquota":        tftypes.String,
+			"atime":           tftypes.String,
+			"mode":            tftypes.String,
+			"uid":             tftypes.Number,
+			"gid":             tftypes.Number,
+			"force_destroy":   tftypes.Bool,
+			"acltype":         tftypes.String,
+			"aclmode":         tftypes.String,
+			"casesensitivity": tftypes.String,
+			"share_type":      tftypes.String,
 		},
 	}, map[string]tftypes.Value{
-		"id":            tftypes.NewValue(tftypes.String, "storage/apps"),
-		"pool":          tftypes.NewValue(tftypes.Number, 123), // Wrong type!
-		"path":          tftypes.NewValue(tftypes.String, "apps"),
-		"parent":        tftypes.NewValue(tftypes.String, nil),
-		"name":          tftypes.NewValue(tftypes.String, nil),
-		"mount_path":    tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
-		"full_path":     tftypes.NewValue(tftypes.String, nil),
-		"compression":   tftypes.NewValue(tftypes.String, "zstd"),
-		"quota":         tftypes.NewValue(tftypes.String, nil),
-		"refquota":      tftypes.NewValue(tftypes.String, nil),
-		"atime":         tftypes.NewValue(tftypes.String, nil),
-		"mode":          tftypes.NewValue(tftypes.String, nil),
-		"uid":           tftypes.NewValue(tftypes.Number, nil),
-		"gid":           tftypes.NewValue(tftypes.Number, nil),
-		"force_destroy": tftypes.NewValue(tftypes.Bool, nil),
+		"id":              tftypes.NewValue(tftypes.String, "storage/apps"),
+		"pool":            tftypes.NewValue(tftypes.Number, 123), // Wrong type!
+		"path":            tftypes.NewValue(tftypes.String, "apps"),
+		"parent":          tftypes.NewValue(tftypes.String, nil),
+		"name":            tftypes.NewValue(tftypes.String, nil),
+		"mount_path":      tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
+		"full_path":       tftypes.NewValue(tftypes.String, nil),
+		"compression":     tftypes.NewValue(tftypes.String, "zstd"),
+		"quota":           tftypes.NewValue(tftypes.String, nil),
+		"refquota":        tftypes.NewValue(tftypes.String, nil),
+		"atime":           tftypes.NewValue(tftypes.String, nil),
+		"mode":            tftypes.NewValue(tftypes.String, nil),
+		"uid":             tftypes.NewValue(tftypes.Number, nil),
+		"gid":             tftypes.NewValue(tftypes.Number, nil),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, nil),
+		"acltype":         tftypes.NewValue(tftypes.String, nil),
+		"aclmode":         tftypes.NewValue(tftypes.String, nil),
+		"casesensitivity": tftypes.NewValue(tftypes.String, nil),
+		"share_type":      tftypes.NewValue(tftypes.String, nil),
 	})
 
 	req := resource.UpdateRequest{
@@ -1835,38 +1863,46 @@ func TestDatasetResource_Update_StateParseError(t *testing.T) {
 	// Invalid state with wrong type
 	stateValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.Number, // Wrong type!
-			"pool":          tftypes.String,
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
+			"id":              tftypes.Number, // Wrong type!
+			"pool":            tftypes.String,
+			"path":            tftypes.String,
+			"parent":          tftypes.String,
+			"name":            tftypes.String,
+			"mount_path":      tftypes.String,
+			"full_path":       tftypes.String,
+			"compression":     tftypes.String,
+			"quota":           tftypes.String,
+			"refquota":        tftypes.String,
+			"atime":           tftypes.String,
+			"mode":            tftypes.String,
+			"uid":             tftypes.Number,
+			"gid":             tftypes.Number,
+			"force_destroy":   tftypes.Bool,
+			"acltype":         tftypes.String,
+			"aclmode":         tftypes.String,
+			"casesensitivity": tftypes.String,
+			"share_type":      tftypes.String,
 		},
 	}, map[string]tftypes.Value{
-		"id":            tftypes.NewValue(tftypes.Number, 123), // Wrong type!
-		"pool":          tftypes.NewValue(tftypes.String, "storage"),
-		"path":          tftypes.NewValue(tftypes.String, "apps"),
-		"parent":        tftypes.NewValue(tftypes.String, nil),
-		"name":          tftypes.NewValue(tftypes.String, nil),
-		"mount_path":    tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
-		"full_path":     tftypes.NewValue(tftypes.String, nil),
-		"compression":   tftypes.NewValue(tftypes.String, "lz4"),
-		"quota":         tftypes.NewValue(tftypes.String, nil),
-		"refquota":      tftypes.NewValue(tftypes.String, nil),
-		"atime":         tftypes.NewValue(tftypes.String, nil),
-		"mode":          tftypes.NewValue(tftypes.String, nil),
-		"uid":           tftypes.NewValue(tftypes.Number, nil),
-		"gid":           tftypes.NewValue(tftypes.Number, nil),
-		"force_destroy": tftypes.NewValue(tftypes.Bool, nil),
+		"id":              tftypes.NewValue(tftypes.Number, 123), // Wrong type!
+		"pool":            tftypes.NewValue(tftypes.String, "storage"),
+		"path":            tftypes.NewValue(tftypes.String, "apps"),
+		"parent":          tftypes.NewValue(tftypes.String, nil),
+		"name":            tftypes.NewValue(tftypes.String, nil),
+		"mount_path":      tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
+		"full_path":       tftypes.NewValue(tftypes.String, nil),
+		"compression":     tftypes.NewValue(tftypes.String, "lz4"),
+		"quota":           tftypes.NewValue(tftypes.String, nil),
+		"refquota":        tftypes.NewValue(tftypes.String, nil),
+		"atime":           tftypes.NewValue(tftypes.String, nil),
+		"mode":            tftypes.NewValue(tftypes.String, nil),
+		"uid":             tftypes.NewValue(tftypes.Number, nil),
+		"gid":             tftypes.NewValue(tftypes.Number, nil),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, nil),
+		"acltype":         tftypes.NewValue(tftypes.String, nil),
+		"aclmode":         tftypes.NewValue(tftypes.String, nil),
+		"casesensitivity": tftypes.NewValue(tftypes.String, nil),
+		"share_type":      tftypes.NewValue(tftypes.String, nil),
 	})
 
 	// Valid plan
@@ -2008,38 +2044,46 @@ func TestDatasetResource_Delete_StateParseError(t *testing.T) {
 	// Invalid state with wrong type
 	stateValue := tftypes.NewValue(tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":            tftypes.Number, // Wrong type!
-			"pool":          tftypes.String,
-			"path":          tftypes.String,
-			"parent":        tftypes.String,
-			"name":          tftypes.String,
-			"mount_path":    tftypes.String,
-			"full_path":     tftypes.String,
-			"compression":   tftypes.String,
-			"quota":         tftypes.String,
-			"refquota":      tftypes.String,
-			"atime":         tftypes.String,
-			"mode":          tftypes.String,
-			"uid":           tftypes.Number,
-			"gid":           tftypes.Number,
-			"force_destroy": tftypes.Bool,
+			"id":              tftypes.Number, // Wrong type!
+			"pool":            tftypes.String,
+			"path":            tftypes.String,
+			"parent":          tftypes.String,
+			"name":            tftypes.String,
+			"mount_path":      tftypes.String,
+			"full_path":       tftypes.String,
+			"compression":     tftypes.String,
+			"quota":           tftypes.String,
+			"refquota":        tftypes.String,
+			"atime":           tftypes.String,
+			"mode":            tftypes.String,
+			"uid":             tftypes.Number,
+			"gid":             tftypes.Number,
+			"force_destroy":   tftypes.Bool,
+			"acltype":         tftypes.String,
+			"aclmode":         tftypes.String,
+			"casesensitivity": tftypes.String,
+			"share_type":      tftypes.String,
 		},
 	}, map[string]tftypes.Value{
-		"id":            tftypes.NewValue(tftypes.Number, 123), // Wrong type!
-		"pool":          tftypes.NewValue(tftypes.String, "storage"),
-		"path":          tftypes.NewValue(tftypes.String, "apps"),
-		"parent":        tftypes.NewValue(tftypes.String, nil),
-		"name":          tftypes.NewValue(tftypes.String, nil),
-		"mount_path":    tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
-		"full_path":     tftypes.NewValue(tftypes.String, nil),
-		"compression":   tftypes.NewValue(tftypes.String, "lz4"),
-		"quota":         tftypes.NewValue(tftypes.String, nil),
-		"refquota":      tftypes.NewValue(tftypes.String, nil),
-		"atime":         tftypes.NewValue(tftypes.String, nil),
-		"mode":          tftypes.NewValue(tftypes.String, nil),
-		"uid":           tftypes.NewValue(tftypes.Number, nil),
-		"gid":           tftypes.NewValue(tftypes.Number, nil),
-		"force_destroy": tftypes.NewValue(tftypes.Bool, nil),
+		"id":              tftypes.NewValue(tftypes.Number, 123), // Wrong type!
+		"pool":            tftypes.NewValue(tftypes.String, "storage"),
+		"path":            tftypes.NewValue(tftypes.String, "apps"),
+		"parent":          tftypes.NewValue(tftypes.String, nil),
+		"name":            tftypes.NewValue(tftypes.String, nil),
+		"mount_path":      tftypes.NewValue(tftypes.String, "/mnt/storage/apps"),
+		"full_path":       tftypes.NewValue(tftypes.String, nil),
+		"compression":     tftypes.NewValue(tftypes.String, "lz4"),
+		"quota":           tftypes.NewValue(tftypes.String, nil),
+		"refquota":        tftypes.NewValue(tftypes.String, nil),
+		"atime":           tftypes.NewValue(tftypes.String, nil),
+		"mode":            tftypes.NewValue(tftypes.String, nil),
+		"uid":             tftypes.NewValue(tftypes.Number, nil),
+		"gid":             tftypes.NewValue(tftypes.Number, nil),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, nil),
+		"acltype":         tftypes.NewValue(tftypes.String, nil),
+		"aclmode":         tftypes.NewValue(tftypes.String, nil),
+		"casesensitivity": tftypes.NewValue(tftypes.String, nil),
+		"share_type":      tftypes.NewValue(tftypes.String, nil),
 	})
 
 	req := resource.DeleteRequest{
