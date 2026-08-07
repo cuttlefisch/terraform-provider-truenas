@@ -63,4 +63,60 @@ Datasets can be imported using the full dataset path:
 terraform import truenas_dataset.example tank/data/apps
 ```
 
+## SMB-shaped datasets
+
+Four properties decide whether a dataset can back an SMB share. Which of them
+can be changed later is decided by the API, not by this provider:
+
+| Attribute | Changeable after creation? |
+|---|---|
+| `acltype` | yes — updated in place |
+| `aclmode` | yes — updated in place |
+| `casesensitivity` | **no** — changing it destroys and recreates the dataset |
+| `share_type` | **no** — changing it destroys and recreates the dataset |
+
+`pool.dataset.update` accepts the first two and rejects the last two, so the
+immutable pair carry `RequiresReplace`. A plan that changes either one shows a
+destroy, and that is the API being honest rather than the provider being
+cautious.
+
+### casesensitivity is the one that bites
+
+Windows clients expect case-insensitive lookups. An SMB share on a
+`SENSITIVE` dataset does not fail — it misbehaves subtly, and the only fix is
+to recreate the dataset and copy the data. Set it at creation:
+
+```terraform
+resource "truenas_dataset" "smb_data" {
+  pool            = "tank"
+  path            = "shared"
+  share_type      = "SMB"
+  casesensitivity = "INSENSITIVE"
+  acltype         = "NFSV4"
+}
+```
+
+### share_type is write-only
+
+`share_type` is a create-time preset: it sets the other three for a workload
+and is then **not stored**. `pool.dataset.query` never returns it, so Terraform
+records what you asked for, not what the server did.
+
+Two consequences:
+
+- **Importing does not populate it.** An imported dataset has `share_type`
+  null whatever it was created with. Setting it afterwards records your value
+  and does *not* destroy the dataset — the provider treats a null prior value
+  as "unknown", not as "different", because importing a dataset in order to
+  manage it must never be what destroys it.
+- **It is not drift-checked.** If the value is wrong, nothing will say so. The
+  lasting effects live in `acltype`, `aclmode` and `casesensitivity`, all three
+  of which *are* read back and will show drift on their own.
+
+### ACL type spellings differ
+
+The dataset property uses `NFSV4` and `POSIX`. A filesystem ACL on the same
+path reports its own type as `NFS4` and `POSIX1E`. They refer to the same
+thing; the spellings are simply not shared.
+
 {{ .SchemaMarkdown | trimspace }}

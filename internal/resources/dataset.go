@@ -6,11 +6,13 @@ import (
 
 	customtypes "github.com/deevus/terraform-provider-truenas/internal/types"
 	truenas "github.com/deevus/truenas-go"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -26,22 +28,26 @@ type DatasetResource struct {
 
 // DatasetResourceModel describes the resource data model.
 type DatasetResourceModel struct {
-	ID           types.String                `tfsdk:"id"`
-	Pool         types.String                `tfsdk:"pool"`
-	Path         types.String                `tfsdk:"path"`
-	Parent       types.String                `tfsdk:"parent"`
-	Name         types.String                `tfsdk:"name"`
-	MountPath    types.String                `tfsdk:"mount_path"`
-	FullPath     types.String                `tfsdk:"full_path"`
-	Compression  types.String                `tfsdk:"compression"`
-	Quota        customtypes.SizeStringValue `tfsdk:"quota"`
-	RefQuota     customtypes.SizeStringValue `tfsdk:"refquota"`
-	Atime        types.String                `tfsdk:"atime"`
-	Mode         types.String                `tfsdk:"mode"`
-	UID          types.Int64                 `tfsdk:"uid"`
-	GID          types.Int64                 `tfsdk:"gid"`
-	ForceDestroy types.Bool                  `tfsdk:"force_destroy"`
-	SnapshotID   types.String                `tfsdk:"snapshot_id"`
+	ID              types.String                `tfsdk:"id"`
+	Pool            types.String                `tfsdk:"pool"`
+	Path            types.String                `tfsdk:"path"`
+	Parent          types.String                `tfsdk:"parent"`
+	Name            types.String                `tfsdk:"name"`
+	MountPath       types.String                `tfsdk:"mount_path"`
+	FullPath        types.String                `tfsdk:"full_path"`
+	Compression     types.String                `tfsdk:"compression"`
+	Quota           customtypes.SizeStringValue `tfsdk:"quota"`
+	RefQuota        customtypes.SizeStringValue `tfsdk:"refquota"`
+	Atime           types.String                `tfsdk:"atime"`
+	ACLType         types.String                `tfsdk:"acltype"`
+	ACLMode         types.String                `tfsdk:"aclmode"`
+	CaseSensitivity types.String                `tfsdk:"casesensitivity"`
+	ShareType       types.String                `tfsdk:"share_type"`
+	Mode            types.String                `tfsdk:"mode"`
+	UID             types.Int64                 `tfsdk:"uid"`
+	GID             types.Int64                 `tfsdk:"gid"`
+	ForceDestroy    types.Bool                  `tfsdk:"force_destroy"`
+	SnapshotID      types.String                `tfsdk:"snapshot_id"`
 }
 
 // mapDatasetToModel maps API response fields to the Terraform model.
@@ -54,6 +60,14 @@ func mapDatasetToModel(ds *truenas.Dataset, data *DatasetResourceModel) {
 	data.Quota = customtypes.NewSizeStringValue(fmt.Sprintf("%d", ds.Quota))
 	data.RefQuota = customtypes.NewSizeStringValue(fmt.Sprintf("%d", ds.RefQuota))
 	data.Atime = types.StringValue(ds.Atime)
+	data.ACLType = types.StringValue(ds.ACLType)
+	data.ACLMode = types.StringValue(ds.ACLMode)
+	data.CaseSensitivity = types.StringValue(ds.CaseSensitivity)
+
+	// share_type is NOT mapped, on purpose. pool.dataset.query does not return
+	// it — it is a create-time macro that presets the other three, not a stored
+	// property. Leaving it untouched preserves whatever the practitioner asked
+	// for; writing it would blank it on every refresh.
 }
 
 // NewDatasetResource creates a new DatasetResource.
@@ -158,6 +172,70 @@ func (r *DatasetResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			// The four SMB-shaping properties. Which plan modifier each carries
+			// is decided by the API, not by taste: pool.dataset.update accepts
+			// acltype and aclmode, and rejects casesensitivity and share_type.
+			// Asserted against the embedded 25.04 and 25.10 schemas by
+			// TestSchema_CaseSensitivityAndShareTypeAreCreateOnly in truenas-go.
+			"acltype": schema.StringAttribute{
+				Description: "ACL type: OFF, NFSV4, POSIX, or INHERIT. SMB shares require NFSV4. " +
+					"Note this is the DATASET spelling; a filesystem ACL on this path reports " +
+					"its own type as NFS4 or POSIX1E.",
+				Optional: true,
+				Computed: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("OFF", "NFSV4", "POSIX", "INHERIT"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"aclmode": schema.StringAttribute{
+				Description: "How chmod affects an existing ACL: PASSTHROUGH, RESTRICTED, " +
+					"DISCARD, or INHERIT.",
+				Optional: true,
+				Computed: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("PASSTHROUGH", "RESTRICTED", "DISCARD", "INHERIT"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"casesensitivity": schema.StringAttribute{
+				Description: "File name case sensitivity: SENSITIVE, INSENSITIVE, or INHERIT. " +
+					"Windows clients expect INSENSITIVE, so an SMB share on a SENSITIVE " +
+					"dataset misbehaves subtly rather than failing outright. " +
+					"Immutable — changing it destroys and recreates the dataset.",
+				Optional: true,
+				Computed: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("SENSITIVE", "INSENSITIVE", "INHERIT"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					// Safe as a plain RequiresReplace because casesensitivity IS
+					// returned by pool.dataset.query, so the state value it
+					// compares against is real.
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"share_type": schema.StringAttribute{
+				Description: "Create-time optimisation preset: GENERIC, MULTIPROTOCOL, NFS, " +
+					"SMB, or APPS. Presets acltype, aclmode and casesensitivity for a " +
+					"workload. Write-only: the API never reports it back, so Terraform " +
+					"records what you asked for rather than what the server did. Applied " +
+					"at creation only; changing it destroys and recreates the dataset.",
+				Optional: true,
+				Computed: true,
+				Validators: []validator.String{
+					stringvalidator.OneOf("GENERIC", "MULTIPROTOCOL", "NFS", "SMB", "APPS"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					requiresReplaceIfShareTypeKnown(),
 				},
 			},
 			"mode": schema.StringAttribute{
@@ -313,6 +391,22 @@ func (r *DatasetResource) Create(ctx context.Context, req resource.CreateRequest
 		opts.Atime = data.Atime.ValueString()
 	}
 
+	// All four SMB-shaping fields are settable at create. Unknown means
+	// Terraform has not resolved the value yet; sending "" would be an invalid
+	// enum rather than "leave it to the server".
+	if !data.ACLType.IsNull() && !data.ACLType.IsUnknown() {
+		opts.ACLType = data.ACLType.ValueString()
+	}
+	if !data.ACLMode.IsNull() && !data.ACLMode.IsUnknown() {
+		opts.ACLMode = data.ACLMode.ValueString()
+	}
+	if !data.CaseSensitivity.IsNull() && !data.CaseSensitivity.IsUnknown() {
+		opts.CaseSensitivity = data.CaseSensitivity.ValueString()
+	}
+	if !data.ShareType.IsNull() && !data.ShareType.IsUnknown() {
+		opts.ShareType = data.ShareType.ValueString()
+	}
+
 	// Call the TrueNAS API
 	ds, err := r.services.Dataset.CreateDataset(ctx, opts)
 	if err != nil {
@@ -454,6 +548,18 @@ func (r *DatasetResource) Update(ctx context.Context, req resource.UpdateRequest
 
 	if !data.Atime.Equal(state.Atime) && !data.Atime.IsNull() {
 		updateOpts.Atime = data.Atime.ValueString()
+		hasChanges = true
+	}
+
+	// Only acltype and aclmode are updatable. casesensitivity and share_type
+	// are create-only and carry RequiresReplace plan modifiers, so a change to
+	// either produces a new dataset and never reaches Update.
+	if !data.ACLType.Equal(state.ACLType) && !data.ACLType.IsNull() {
+		updateOpts.ACLType = data.ACLType.ValueString()
+		hasChanges = true
+	}
+	if !data.ACLMode.Equal(state.ACLMode) && !data.ACLMode.IsNull() {
+		updateOpts.ACLMode = data.ACLMode.ValueString()
 		hasChanges = true
 	}
 
